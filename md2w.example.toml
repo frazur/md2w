@@ -1,0 +1,23 @@
+# Example md2w configuration file.
+#
+# Copy this to one of the following locations (first match wins):
+#   1. A path passed with --config / -c
+#   2. The file named by the MD2W_CONFIG environment variable
+#   3. ./md2w.toml or ./.md2w.toml in your working directory
+#   4. %APPDATA%\md2w\config.toml (Windows) or ~/.config/md2w/config.toml
+#
+# Use [tools] to pin executables that are not on your PATH (e.g. mmdc installed
+# with pnpm/npm to a per-user bin directory). Paths may be absolute or a command
+# name resolvable on PATH.
+
+[tools]
+# mmdc = "C:/Users/YOU/AppData/Local/pnpm/bin/mmdc.CMD"
+# pandoc = "C:/Program Files/Pandoc/pandoc.exe"
+
+[defaults]
+# theme = "default"          # default | dark | forest | neutral
+# scale = 2.0                 # higher = sharper raster images
+# format = "png"             # png | svg
+# background = "white"       # any CSS color, or "transparent"
+# image_width_inches = 6.0   # width applied to inserted images
+# reference_doc = "template.docx"  # relative to this config file

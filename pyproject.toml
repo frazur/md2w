@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "md2w"
+version = "0.1.0"
+description = "Convert Markdown files to Word (.docx), rendering Mermaid diagrams as embedded images."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "md2w contributors" }]
+keywords = ["markdown", "docx", "word", "pandoc", "mermaid"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Text Processing :: Markup :: Markdown",
+    "Topic :: Office/Business",
+]
+dependencies = [
+    "typer>=0.12",
+    "pypandoc>=1.13",
+    "python-docx>=1.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+]
+
+[project.scripts]
+md2w = "md2w.cli:app"
+
+[project.entry-points."md2w.renderers"]
+# Third-party packages may register additional diagram renderers here, e.g.:
+# plantuml = "my_package.renderers:PlantUmlRenderer"
+
+[project.urls]
+Homepage = "https://github.com/example/md2w"
+Repository = "https://github.com/example/md2w"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: tests that require pandoc and/or mmdc to be installed",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["md2w"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
