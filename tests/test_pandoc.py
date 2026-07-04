@@ -30,6 +30,23 @@ def test_convert_success(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Non
     assert captured["extra_args"] == []
 
 
+def test_input_format_allows_lists_without_blankline(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(runner, "find_tool", lambda name, override=None: "/usr/bin/pandoc")
+
+    captured: dict[str, object] = {}
+
+    def fake_convert_text(text, to, format, outputfile, extra_args):  # noqa: ANN001, A002
+        captured["format"] = format
+        Path(outputfile).write_bytes(b"DOCX")
+
+    monkeypatch.setattr(runner.pypandoc, "convert_text", fake_convert_text)
+
+    pandoc.convert_markdown_to_docx("# Hi\n", tmp_path / "out.docx", ConversionOptions())
+    assert captured["format"] == "markdown+lists_without_preceding_blankline"
+
+
 def test_reference_doc_added(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(runner, "find_tool", lambda name, override=None: "/usr/bin/pandoc")
     ref = tmp_path / "ref.docx"

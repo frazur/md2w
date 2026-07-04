@@ -13,6 +13,11 @@ from md2w.tools import find_tool
 
 PANDOC = "pandoc"
 
+# Pandoc's default markdown requires a blank line before a list. Enabling
+# ``lists_without_preceding_blankline`` lets a list that immediately follows a
+# paragraph (e.g. a bold "heading" line) still render as a real list.
+MARKDOWN_FORMAT = "markdown+lists_without_preceding_blankline"
+
 
 def convert_markdown_to_docx(
     markdown: str,
@@ -48,7 +53,7 @@ def convert_markdown_to_docx(
         pypandoc.convert_text(
             markdown,
             to="docx",
-            format="markdown",
+            format=MARKDOWN_FORMAT,
             outputfile=str(output_path),
             extra_args=extra_args,
         )
