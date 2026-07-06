@@ -36,17 +36,44 @@ pnpm add -g @mermaid-js/mermaid-cli
 
 ## Usage
 
+Convert Markdown to Word:
+
 ```powershell
-md2w path\to\input.md path\to\output.docx
+md2w to-docx path\to\input.md
 ```
 
-Options:
+The output defaults to the source name with a `.docx` extension. Use `-o` to choose a
+different destination, and `--force` to overwrite an existing file:
+
+```powershell
+md2w to-docx path\to\input.md -o path\to\output.docx --force
+```
+
+Convert Word back to Markdown (embedded images are extracted to a `media/` folder next to
+the output):
+
+```powershell
+md2w to-md path\to\input.docx
+```
+
+Options for `to-docx`:
 
 ```
+-o, --output PATH      Output .docx file (default: source name with .docx).
 --reference-doc PATH   Word template (.docx) to control styles/branding.
 --theme TEXT           Mermaid theme (default, dark, forest, neutral).
 --scale FLOAT          Mermaid render scale factor (default: 2.0).
 --format [png|svg]     Diagram image format (default: png).
+-f, --force            Overwrite the output file if it already exists.
+-v, --verbose          Verbose logging.
+```
+
+Options for `to-md`:
+
+```
+-o, --output PATH      Output Markdown file (default: source name with .md).
+--pandoc PATH          Path to the pandoc executable.
+-f, --force            Overwrite the output file if it already exists.
 -v, --verbose          Verbose logging.
 ```
 

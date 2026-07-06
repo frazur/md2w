@@ -18,6 +18,10 @@ PANDOC = "pandoc"
 # paragraph (e.g. a bold "heading" line) still render as a real list.
 MARKDOWN_FORMAT = "markdown+lists_without_preceding_blankline"
 
+# Output flavor used when converting docx back to Markdown. GitHub-Flavored
+# Markdown produces clean, portable tables and lists.
+MARKDOWN_OUTPUT_FORMAT = "gfm"
+
 
 def convert_markdown_to_docx(
     markdown: str,
@@ -59,6 +63,56 @@ def convert_markdown_to_docx(
         )
     except (RuntimeError, OSError) as exc:
         raise ConversionError(f"pandoc failed to convert Markdown to docx: {exc}") from exc
+
+    if not output_path.exists():
+        raise ConversionError(
+            f"pandoc reported success but no output file was produced at {output_path}."
+        )
+    return output_path
+
+
+def convert_docx_to_markdown(
+    input_path: Path,
+    output_path: Path,
+    options: ConversionOptions | None = None,
+) -> Path:
+    """Convert a ``.docx`` file to Markdown text using pandoc.
+
+    Embedded images are extracted next to the output file (in a ``media``
+    directory) via pandoc's ``--extract-media`` option.
+
+    Args:
+        input_path: The source ``.docx`` file.
+        output_path: Where to write the resulting Markdown file.
+        options: Conversion options; only ``pandoc_path`` is used here.
+
+    Returns:
+        The path to the written Markdown file.
+
+    Raises:
+        ToolNotFoundError: If pandoc cannot be resolved.
+        ConversionError: If pandoc fails.
+    """
+    options = options or ConversionOptions()
+    pandoc_exe = find_tool(PANDOC, options.pandoc_path)
+    # pypandoc discovers pandoc via the PYPANDOC_PANDOC env var; point it at the
+    # resolved executable so an out-of-PATH pandoc (from a config file) is honored.
+    os.environ["PYPANDOC_PANDOC"] = pandoc_exe
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    media_dir = output_path.parent / "media"
+    extra_args = [f"--extract-media={media_dir}"]
+
+    try:
+        pypandoc.convert_file(
+            str(input_path),
+            to=MARKDOWN_OUTPUT_FORMAT,
+            format="docx",
+            outputfile=str(output_path),
+            extra_args=extra_args,
+        )
+    except (RuntimeError, OSError) as exc:
+        raise ConversionError(f"pandoc failed to convert docx to Markdown: {exc}") from exc
 
     if not output_path.exists():
         raise ConversionError(

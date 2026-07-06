@@ -92,3 +92,84 @@ def test_missing_output_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     )
     with pytest.raises(ConversionError, match="no output file"):
         pandoc.convert_markdown_to_docx("# Hi\n", tmp_path / "out.docx")
+
+
+def test_reverse_convert_success(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(runner, "find_tool", lambda name, override=None: "/usr/bin/pandoc")
+
+    captured: dict[str, object] = {}
+
+    def fake_convert_file(source, to, format, outputfile, extra_args):  # noqa: ANN001, A002
+        captured["to"] = to
+        captured["format"] = format
+        captured["extra_args"] = extra_args
+        Path(outputfile).write_text("# Hi\n", encoding="utf-8")
+
+    monkeypatch.setattr(runner.pypandoc, "convert_file", fake_convert_file)
+
+    src = tmp_path / "in.docx"
+    src.write_bytes(b"DOCX")
+    out = tmp_path / "out.md"
+    result = pandoc.convert_docx_to_markdown(src, out, ConversionOptions())
+    assert result == out
+    assert out.read_text(encoding="utf-8") == "# Hi\n"
+    assert captured["to"] == "gfm"
+    assert captured["format"] == "docx"
+
+
+def test_reverse_extract_media_added(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(runner, "find_tool", lambda name, override=None: "/usr/bin/pandoc")
+
+    captured: dict[str, object] = {}
+
+    def fake_convert_file(source, to, format, outputfile, extra_args):  # noqa: ANN001, A002
+        captured["extra_args"] = extra_args
+        Path(outputfile).write_text("# Hi\n", encoding="utf-8")
+
+    monkeypatch.setattr(runner.pypandoc, "convert_file", fake_convert_file)
+
+    src = tmp_path / "in.docx"
+    src.write_bytes(b"DOCX")
+    pandoc.convert_docx_to_markdown(src, tmp_path / "out.md")
+    assert any("--extract-media=" in arg for arg in captured["extra_args"])  # type: ignore[arg-type]
+
+
+def test_reverse_missing_tool_propagates(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def fake_find(name: str, override: str | None = None) -> str:
+        raise ToolNotFoundError("pandoc", "install pandoc")
+
+    monkeypatch.setattr(runner, "find_tool", fake_find)
+    src = tmp_path / "in.docx"
+    src.write_bytes(b"DOCX")
+    with pytest.raises(ToolNotFoundError):
+        pandoc.convert_docx_to_markdown(src, tmp_path / "out.md")
+
+
+def test_reverse_pandoc_failure_wrapped(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(runner, "find_tool", lambda name, override=None: "/usr/bin/pandoc")
+
+    def fake_convert_file(*args, **kwargs):  # noqa: ANN002, ANN003
+        raise RuntimeError("pandoc exploded")
+
+    monkeypatch.setattr(runner.pypandoc, "convert_file", fake_convert_file)
+    src = tmp_path / "in.docx"
+    src.write_bytes(b"DOCX")
+    with pytest.raises(ConversionError, match="pandoc exploded"):
+        pandoc.convert_docx_to_markdown(src, tmp_path / "out.md")
+
+
+def test_reverse_missing_output_raises(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(runner, "find_tool", lambda name, override=None: "/usr/bin/pandoc")
+    monkeypatch.setattr(runner.pypandoc, "convert_file", lambda *a, **k: None)
+    src = tmp_path / "in.docx"
+    src.write_bytes(b"DOCX")
+    with pytest.raises(ConversionError, match="no output file"):
+        pandoc.convert_docx_to_markdown(src, tmp_path / "out.md")

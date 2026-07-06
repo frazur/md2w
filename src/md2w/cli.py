@@ -12,6 +12,7 @@ from md2w import __version__
 from md2w.config import ConversionOptions
 from md2w.converter import Converter
 from md2w.errors import Md2wError
+from md2w.pandoc.runner import convert_docx_to_markdown
 from md2w.settings import Settings, load_settings
 
 app = typer.Typer(
@@ -32,6 +33,46 @@ def _version_callback(value: bool) -> None:
     if value:
         typer.echo(f"md2w {__version__}")
         raise typer.Exit()
+
+
+@app.callback()
+def main(
+    _version: Optional[bool] = typer.Option(
+        None,
+        "--version",
+        callback=_version_callback,
+        is_eager=True,
+        help="Show the version and exit.",
+    ),
+) -> None:
+    """Convert between Markdown and Word documents."""
+
+
+def _default_output(source: Path, suffix: str) -> Path:
+    """Return ``source`` with its extension swapped for ``suffix``."""
+    return source.with_suffix(suffix)
+
+
+def _check_overwrite(output: Path, force: bool) -> None:
+    """Abort if ``output`` already exists and ``force`` was not given."""
+    if output.exists() and not force:
+        typer.secho(
+            f"Error: {output} already exists; pass --force to overwrite.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+
+def _warn_if_ext_mismatch(output: Path, expected: str) -> None:
+    """Warn (without failing) when ``output`` does not use the expected extension."""
+    if output.suffix.lower() != expected:
+        typer.secho(
+            f"Warning: output {output.name!r} does not use the expected "
+            f"{expected!r} extension.",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
 
 
 def _resolve_reference_doc(value: Any, settings: Settings) -> Optional[Path]:
@@ -87,20 +128,22 @@ def _build_options(
     )
 
 
-@app.command()
-def convert(
-    input: Path = typer.Argument(
+@app.command("to-docx")
+def to_docx(
+    source: Path = typer.Argument(
         ...,
         exists=True,
         dir_okay=False,
         readable=True,
         help="Path to the input Markdown (.md) file.",
     ),
-    output: Path = typer.Argument(
-        ...,
+    output: Optional[Path] = typer.Option(
+        None,
+        "--output",
+        "-o",
         dir_okay=False,
         writable=True,
-        help="Path to the output Word (.docx) file.",
+        help="Output Word (.docx) file. [default: source name with .docx]",
     ),
     config: Optional[Path] = typer.Option(
         None,
@@ -148,21 +191,25 @@ def convert(
         "--mmdc",
         help="Path to the mermaid-cli (mmdc) executable (overrides PATH and config file).",
     ),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        "-f",
+        help="Overwrite the output file if it already exists.",
+    ),
     verbose: bool = typer.Option(
         False,
         "--verbose",
         "-v",
         help="Print detailed progress information.",
     ),
-    _version: Optional[bool] = typer.Option(
-        None,
-        "--version",
-        callback=_version_callback,
-        is_eager=True,
-        help="Show the version and exit.",
-    ),
 ) -> None:
-    """Convert INPUT Markdown to OUTPUT Word document."""
+    """Convert a Markdown SOURCE to a Word document."""
+    output_path = output if output is not None else _default_output(source, ".docx")
+    if output is not None:
+        _warn_if_ext_mismatch(output_path, ".docx")
+    _check_overwrite(output_path, force)
+
     try:
         settings = load_settings(config)
     except (FileNotFoundError, ValueError) as exc:
@@ -181,18 +228,99 @@ def convert(
     )
 
     if verbose:
-        typer.echo(f"Converting {input} -> {output}")
+        typer.echo(f"Converting {source} -> {output_path}")
         if settings.source is not None:
             typer.echo(f"Using config: {settings.source}")
 
     try:
         converter = Converter(options)
-        converter.convert_file(input, output)
+        converter.convert_file(source, output_path)
     except Md2wError as exc:
         typer.secho(f"Error: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
 
-    typer.secho(f"Wrote {output}", fg=typer.colors.GREEN)
+    typer.secho(f"Wrote {output_path}", fg=typer.colors.GREEN)
+
+
+@app.command("to-md")
+def to_md(
+    source: Path = typer.Argument(
+        ...,
+        exists=True,
+        dir_okay=False,
+        readable=True,
+        help="Path to the input Word (.docx) file.",
+    ),
+    output: Optional[Path] = typer.Option(
+        None,
+        "--output",
+        "-o",
+        dir_okay=False,
+        writable=True,
+        help="Output Markdown file. [default: source name with .md]",
+    ),
+    config: Optional[Path] = typer.Option(
+        None,
+        "--config",
+        "-c",
+        exists=True,
+        dir_okay=False,
+        help="Path to an md2w TOML config file (tool paths).",
+    ),
+    pandoc_path: Optional[str] = typer.Option(
+        None,
+        "--pandoc",
+        help="Path to the pandoc executable (overrides PATH and config file).",
+    ),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        "-f",
+        help="Overwrite the output file if it already exists.",
+    ),
+    verbose: bool = typer.Option(
+        False,
+        "--verbose",
+        "-v",
+        help="Print detailed progress information.",
+    ),
+) -> None:
+    """Convert a Word SOURCE (.docx) to Markdown."""
+    if source.suffix.lower() != ".docx":
+        typer.secho(
+            f"Error: to-md expects a .docx source, got {source.name!r}.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    output_path = output if output is not None else _default_output(source, ".md")
+    if output is not None:
+        _warn_if_ext_mismatch(output_path, ".md")
+    _check_overwrite(output_path, force)
+
+    try:
+        settings = load_settings(config)
+    except (FileNotFoundError, ValueError) as exc:
+        typer.secho(f"Error: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+
+    options = ConversionOptions(
+        pandoc_path=pandoc_path or settings.tool_paths.get("pandoc"),
+    )
+
+    if verbose:
+        typer.echo(f"Converting {source} -> {output_path}")
+        if settings.source is not None:
+            typer.echo(f"Using config: {settings.source}")
+
+    try:
+        convert_docx_to_markdown(source, output_path, options)
+    except Md2wError as exc:
+        typer.secho(f"Error: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+
+    typer.secho(f"Wrote {output_path}", fg=typer.colors.GREEN)
 
 
 if __name__ == "__main__":  # pragma: no cover
